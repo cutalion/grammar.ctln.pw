@@ -94,9 +94,9 @@ export function ProviderPicker({ settings, onSelect, onOpenSettings }: Props) {
     if (open) {
       inputRef.current?.focus();
       setQuery("");
-      // Pre-highlight the currently active option if present
+      // The menu reopens with the filter cleared.
       const idx = active
-        ? filtered.findIndex(
+        ? allOptions.findIndex(
             (o) => o.configId === active.id && o.model === active.model,
           )
         : -1;
@@ -116,7 +116,7 @@ export function ProviderPicker({ settings, onSelect, onOpenSettings }: Props) {
     if (!ul) return;
     const li = ul.children[highlight] as HTMLElement | undefined;
     li?.scrollIntoView({ block: "nearest" });
-  }, [highlight]);
+  }, [highlight, menuStyle]);
 
   // Position the menu with `fixed` so it can't be pushed off-screen by the
   // trigger's offset: align its right edge to the trigger when there's room,
@@ -130,11 +130,13 @@ export function ProviderPicker({ settings, onSelect, onOpenSettings }: Props) {
       if (!trigger) return;
       const rect = trigger.getBoundingClientRect();
       const margin = 8;
-      const width = Math.min(320, window.innerWidth - margin * 2);
+      const top = rect.bottom + 4;
+      const width = Math.min(480, window.innerWidth - margin * 2);
+      const maxHeight = window.innerHeight - top - margin;
       let right = window.innerWidth - rect.right;
       right = Math.min(right, window.innerWidth - width - margin);
       right = Math.max(right, margin);
-      setMenuStyle({ position: "fixed", top: rect.bottom + 4, right, width });
+      setMenuStyle({ position: "fixed", top, right, width, maxHeight });
     };
     compute();
     window.addEventListener("resize", compute);
@@ -175,12 +177,12 @@ export function ProviderPicker({ settings, onSelect, onOpenSettings }: Props) {
   };
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div ref={wrapperRef} className="relative min-w-0">
       <button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="max-w-[14rem] truncate rounded-md border border-neutral-300 bg-transparent px-2 py-1 text-xs dark:border-gh-border"
+        className="max-w-full rounded-md border border-neutral-300 bg-transparent px-2 py-1 text-xs [overflow-wrap:anywhere] dark:border-gh-border"
         title={active?.model}
       >
         {active?.model || "Pick model"}
@@ -189,7 +191,7 @@ export function ProviderPicker({ settings, onSelect, onOpenSettings }: Props) {
       {open && (
         <div
           style={menuStyle}
-          className="z-30 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg dark:border-gh-border dark:bg-gh-surface"
+          className="z-30 flex flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg dark:border-gh-border dark:bg-gh-surface"
         >
           <input
             ref={inputRef}
@@ -198,7 +200,7 @@ export function ProviderPicker({ settings, onSelect, onOpenSettings }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={`Filter ${allOptions.length} model${allOptions.length === 1 ? "" : "s"}…`}
-            className="w-full border-b border-neutral-200 bg-transparent px-3 py-2 text-xs focus:outline-none dark:border-gh-border-muted"
+            className="w-full shrink-0 border-b border-neutral-200 bg-transparent px-3 py-2 text-xs focus:outline-none dark:border-gh-border-muted"
           />
           <ul ref={listRef} className="max-h-72 overflow-y-auto py-1">
             {filtered.length === 0 && (
@@ -219,18 +221,16 @@ export function ProviderPicker({ settings, onSelect, onOpenSettings }: Props) {
                     e.preventDefault();
                     select(o);
                   }}
-                  className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-xs ${
+                  className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-xs [overflow-wrap:anywhere] ${
                     isHighlighted ? "bg-neutral-100 dark:bg-gh-overlay" : ""
                   }`}
                 >
-                  <span
-                    className={`truncate ${isActive ? "font-semibold" : ""}`}
-                  >
+                  <span className={isActive ? "font-semibold" : undefined}>
                     {isActive ? "✓ " : ""}
                     {o.model}
                   </span>
                   {showProviderColumn && (
-                    <span className="shrink-0 text-[10px] text-neutral-400">
+                    <span className="max-w-[35%] shrink-0 text-right text-[10px] text-neutral-400">
                       {o.providerLabel}
                     </span>
                   )}
