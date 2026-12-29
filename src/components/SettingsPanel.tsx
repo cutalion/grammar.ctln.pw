@@ -13,12 +13,14 @@ import { shortId } from "../lib/id";
 import { SYSTEM_PROMPT } from "../prompts/systemPrompt";
 import { SUGGESTION_PROMPT } from "../prompts/suggestionPrompt";
 import { Icon, IconButton, faPen, faTrash, faXmark } from "./Icon";
+import { OpenRouterConnect } from "./OpenRouterConnect";
 
 const AUTOLOAD_DEBOUNCE_MS = 600;
 
 interface Props {
   settings: Settings;
   onChange: Dispatch<SetStateAction<Settings>>;
+  onConnectOpenRouter: () => Promise<void>;
   onClose: () => void;
   historyCount: number;
   onClearHistory: () => void;
@@ -32,6 +34,7 @@ interface ModelsState {
 export function SettingsPanel({
   settings,
   onChange,
+  onConnectOpenRouter,
   onClose,
   historyCount,
   onClearHistory,
@@ -44,6 +47,23 @@ export function SettingsPanel({
     () => new Set(settings.configs.filter((c) => !c.apiKey).map((c) => c.id)),
   );
   const usedProviderIds = new Set(draft.configs.map((c) => c.providerId));
+  const hasOpenRouter = settings.configs.some((c) => c.providerId === "openrouter");
+  const connect = async () => {
+    // Leaving this tab discards the settings draft. Ignore model cache updates
+    // and blank provider rows, which Save would omit anyway.
+    const changed =
+      draft.systemPrompt !== settings.systemPrompt ||
+      draft.suggestionPrompt !== settings.suggestionPrompt ||
+      settings.configs.some((c) => !draft.configs.some((d) => d.id === c.id)) ||
+      draft.configs.some((c) => {
+        const saved = settings.configs.find((s) => s.id === c.id);
+        return saved
+          ? c.apiKey !== saved.apiKey || c.label !== saved.label || c.baseURL !== saved.baseURL
+          : !!c.apiKey.trim();
+      });
+    if (changed && !confirm("Discard unsaved settings and continue to OpenRouter?")) return;
+    await onConnectOpenRouter();
+  };
   // openai-compatible is a generic adapter for any OpenAI-shaped endpoint
   // (OpenRouter alternates, LM Studio, vLLM, etc.), so the user may legitimately
   // want several side-by-side. Other providers have a single canonical endpoint.
@@ -229,10 +249,13 @@ export function SettingsPanel({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           <h3 className="text-sm font-semibold">Providers</h3>
+          {!usedProviderIds.has("openrouter") && (
+            <OpenRouterConnect onConnect={connect} reconnect={hasOpenRouter} />
+          )}
           {draft.configs.length === 0 && (
             <p className="text-sm text-neutral-500">
-              Add a provider to get started. API keys are stored only in this
-              browser's localStorage and sent directly to the provider.
+              Or add a key manually. Keys are stored in this browser and sent
+              directly to the provider.
             </p>
           )}
           {draft.configs.map((c) => {
@@ -306,6 +329,9 @@ export function SettingsPanel({
 
                 {expanded && (
                   <>
+                    {c.providerId === "openrouter" && (
+                      <OpenRouterConnect onConnect={connect} reconnect={hasOpenRouter} />
+                    )}
                     <Field
                       label="API key"
                       accessory={

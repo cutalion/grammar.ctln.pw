@@ -10,7 +10,7 @@ const HEADERS_BASE = {
 export const openrouter: ProviderAdapter = {
   id: 'openrouter',
   label: 'OpenRouter',
-  defaultModel: 'openai/gpt-4o-mini',
+  defaultModel: 'openrouter/free',
   apiKeyUrl: 'https://openrouter.ai/keys',
   async *send({ config, system, messages, signal }) {
     const res = await fetch(`${BASE}/chat/completions`, {
@@ -42,6 +42,10 @@ export const openrouter: ProviderAdapter = {
     });
     if (!res.ok) throw new Error(`OpenRouter ${res.status}: ${await res.text()}`);
     const data = await res.json();
-    return ((data?.data ?? []) as { id: string }[]).map((m) => m.id).sort();
+    // Keep the free router selectable even if the catalog omits virtual models.
+    // Otherwise refreshing the list could silently switch to a paid model.
+    const models = ((data?.data ?? []) as { id: string }[]).map((m) => m.id);
+    if (!models.includes(openrouter.defaultModel)) models.push(openrouter.defaultModel);
+    return models.sort();
   },
 };

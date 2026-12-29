@@ -1,13 +1,14 @@
-import { KeyboardEvent, useRef, useState } from 'react';
+import { KeyboardEvent, RefObject, useState } from 'react';
 
 interface Props {
+  initialText?: string;
+  textareaRef: RefObject<HTMLTextAreaElement>;
   onSubmit: (text: string) => void;
   disabled?: boolean;
 }
 
-export function Composer({ onSubmit, disabled }: Props) {
-  const [text, setText] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+export function Composer({ initialText, textareaRef, onSubmit, disabled }: Props) {
+  const [text, setText] = useState(initialText ?? '');
 
   const submit = () => {
     const trimmed = text.trim();

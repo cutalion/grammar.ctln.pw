@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-In-browser grammar/writing assistant. Pure client-side SPA — no server, no auth, no telemetry. User brings their own API key for one of several AI providers; everything (keys, history) lives in the browser's `localStorage`. Deployed as a static site on Netlify.
+In-browser grammar/writing assistant. Pure client-side SPA with no server, app accounts or telemetry. Users connect through OpenRouter OAuth or supply a provider key manually. Keys and history live in the browser's `localStorage`. Deployed as a static site on Netlify.
 
 **UX model:** translator-style, not chat. The app is a vertical stream of independent input → corrected-output pairs. Each submission is its own request; there are no follow-ups, no conversation context. A fresh `Composer` is always at the bottom and re-focuses after submit.
 
@@ -21,13 +21,13 @@ npm test           # vitest run — one-shot
 npm run test:watch # vitest watch mode
 ```
 
-Tests live next to the code they cover as `*.test.ts` (e.g. `src/lib/fuzzy.test.ts`). Only pure utility modules are covered today — there's no React component or integration testing setup. No linter or formatter is configured; if you add one, update this section.
+Tests live next to the code they cover as `*.test.ts` (e.g. `src/lib/fuzzy.test.ts`). Tests cover utilities and the OpenRouter sign-in flow with mocked browser storage and HTTP — there's no React component or integration testing setup. No linter or formatter is configured; if you add one, update this section.
 
 ## Architecture
 
 ### Big picture
 
-Two hooks own all persistent state; `App.tsx` is the only place that wires them together:
+After the OAuth callback is processed, `App.tsx` wires together two hooks for persistent state.
 
 | State | Hook | Persisted as |
 |---|---|---|
@@ -105,6 +105,7 @@ On load, any `pending` items left over from a previous session (tab closed mid-r
 
 - **Anthropic:** browser calls require the `anthropic-dangerous-direct-browser-access: true` header (already set in `anthropic.ts`). Deliberately allowed because the app is single-user and the user supplied their own key. Both `/v1/messages` and `/v1/models` need this header.
 - **Gemini:** the API key goes in the URL as `?key=`, not in a header. Roles are `model` for assistant, `user` for user (mapped in the adapter). `listModels` filters to entries supporting `generateContent` and strips the `models/` prefix.
+- **OpenRouter** uses `openrouter/free` for automatic free model selection. `src/providers/openrouterAuth.ts` keeps the PKCE verifier, state and unsent text in the current tab’s `sessionStorage`. On return to `/auth/openrouter`, `main.tsx` completes the one-time exchange before React mounts the app so Strict Mode cannot redeem the code twice. The new key is saved as a normal provider config. The catalog loads in the background.
 - **OpenAI-compatible:** `baseURL` must be the path *up to but not including* `/chat/completions` (e.g. `https://openrouter.ai/api/v1`). Trailing slashes are stripped. `listModels` assumes a standard `GET {baseURL}/models` — providers that don't implement it will surface the HTTP error inline.
 
 ## Conventions
